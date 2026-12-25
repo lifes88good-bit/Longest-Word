@@ -44,6 +44,9 @@ h1{color:#ffd34d;text-shadow:0 5px 0 #9b1c31}
 #log{width:min(420px,100%);height:38vh;overflow:auto;display:flex;flex-direction:column;gap:8px}
 #log p{background:#fff;color:#1c2541;border-radius:14px;padding:8px 12px;align-self:flex-start;text-align:left;animation:in .3s}#log p.me{align-self:flex-end;background:#ffd34d}
 @media (min-width:900px){#game{justify-content:center}.mid{width:min(560px,calc(100vw - 2*var(--tw) - 80px))}}
+#menu.on{display:grid;grid-template-columns:repeat(2,minmax(0,170px));place-content:safe center;gap:10px}#menu>div{display:contents!important}#menu>h1,#menu>p,#nm,#qm{grid-column:1/-1;width:auto}#menu .b{min-width:0;width:100%}#menu #jc{width:100%!important}#qm{font-size:1.4em;padding:16px}
+#hud{display:flex;align-items:center;gap:8px;width:min(560px,100%)}#hud>div{flex:1;background:#fff;color:#1c2541;border-radius:12px;padding:4px 10px;line-height:1.2}#hud i{display:block;height:8px;background:#dde3f5;border-radius:9px;overflow:hidden}#hud u{display:block;height:100%;background:#f2542d;transition:width .8s}#hud small{font-size:12px}#hud>span{font:22px 'Lilita One';color:#ffd34d}
+#res{display:none;grid-template-columns:1fr 1fr;gap:8px}#res>*{grid-column:1/-1}#res>.row{grid-column:auto;background:#eef2ff;border-radius:12px;padding:6px;min-width:0}.why{color:#b42318;font-weight:600}
 </style></head><body>
 <canvas id="c"></canvas><canvas id="fx"></canvas>
 
@@ -58,7 +61,7 @@ h1{color:#ffd34d;text-shadow:0 5px 0 #9b1c31}
 
 <div class="s" id="wait"><h1 style="font-size:42px">Hang tight</h1><p id="wm"></p><button class="b" id="cn">Cancel</button></div>
 
-<div class="s" id="game"><div class="mid">
+<div class="s" id="game"><div id="hud"></div><div class="mid">
 <p id="rn"></p><div id="tb"><i id="tf"></i></div><div class="card" id="q"></div>
 <div id="play"><input id="an" maxlength="40" placeholder="Type your answer" autocomplete="off"><button class="b hot" id="go">Lock in</button><p id="st"></p></div>
 <div id="res"></div><div id="em"><button class="b" style="min-width:0;padding:4px 10px">😂</button><button class="b" style="min-width:0;padding:4px 10px">😱</button><button class="b" style="min-width:0;padding:4px 10px">👏</button><button class="b" style="min-width:0;padding:4px 10px">🔥</button></div>
@@ -71,7 +74,7 @@ h1{color:#ffd34d;text-shadow:0 5px 0 #9b1c31}
 <div id="sg"></div><button class="b hot" id="sb"></button><button class="b" id="sx" style="min-width:0">Back</button></div></div>
 
 <div class="s" id="board"><h1 style="font-size:40px">Top 10</h1><div id="bl"></div><button class="b hot" id="bk">Back</button></div>
-<div class="s" id="chat"><h1 style="font-size:38px">Referee desk</h1><p>Report a problem with the game. You can send <b>one report every 10 minutes</b>, so put everything in it. No answers or hints.</p><div id="log"></div><input id="msg" maxlength="200" placeholder="What went wrong?"><button class="b hot" id="send">Send</button><button class="b" id="cb">Back</button></div>
+<div class="s" id="chat"><h1 style="font-size:38px">Referee desk</h1><p>Report a problem with the game. You can send <b>one report every 10 minutes</b>, so put everything in it. No answers or hints. Breaking the rules gets penalties.</p><div id="log"></div><input id="msg" maxlength="200" placeholder="What went wrong?"><button class="b hot" id="send">Send</button><button class="b" id="cb">Back</button></div>
 <div id="toast"></div>
 <div class="s" id="set"><h1 style="font-size:40px">Settings</h1><div class="mid">
 <div class="sr">Round timer <button class="b it" id="s1" style="width:110px"></button></div>
@@ -121,6 +124,13 @@ const BANK='sport,animal,country,fruit,vegetable,job,city,musical instrument,dog
 const qf=n=>'Name '+(/^[aeiou]/i.test(n)&&!/^(eu|us|uni|one|use)/i.test(n)?'an ':'a ')+n;
 const FALL=['Name a sport','Name an animal','Name a country','Name a fruit','Name a job','Name a city','Name a vegetable','Name a musical instrument'];
 const me={id:Math.random().toString(36).slice(2,8),name:''};
+const store=(k,v)=>{try{if(v===undefined)return localStorage[k];localStorage[k]=v}catch(e){}};
+const UID=store('lwu')||[...crypto.getRandomValues(new Uint8Array(16))].map(b=>b.toString(16).padStart(2,'0')).join('');store('lwu',UID);
+crypto.subtle.digest('SHA-256',new TextEncoder().encode(UID)).then(d=>me.id=[...new Uint8Array(d)].map(b=>b.toString(16).padStart(2,'0')).join('').slice(0,8)+Math.random().toString(36).slice(2,6));
+async function desk(o){const r=await fetch(SB+'/functions/v1/referee-desk',{method:'POST',headers:{'Content-Type':'application/json',apikey:KEY,Authorization:'Bearer '+KEY},body:JSON.stringify({uid:UID,...o})});return r.json()}
+let BAN={};const active=t=>t&&Date.parse(t)>Date.now();
+const status=()=>desk({action:'status'}).then(j=>BAN=j).catch(()=>{});
+function hud(){if(!opp)return;$('#hud').innerHTML=[[me.id,me.name],[opp.id,opp.name]].map(([i,n])=>{const v=(S.lava||{})[i]||0;return '<div><b>'+esc(n)+'</b><i><u style="width:'+v+'%"></u></i><small>Lava '+v+'%</small></div>'}).join('<span>VS</span>')}
 let ch=null,lobby=null,host=false,opp=null,S={lava:{}},tanks=false,scr='',tab='l',prev={lava:'l0',ch:'c0'};
 const LAVAS=[{id:'l0',n:'Magma',p:0,a:'#ffb000',b:'#ff3d00'},{id:'l1',n:'Toxic',p:60,a:'#d6ff3a',b:'#1fae3a'},{id:'l2',n:'Bubblegum',p:60,a:'#ffc2e6',b:'#ff3d9a'},{id:'l3',n:'Void',p:120,a:'#b78bff',b:'#3a1a8a'},{id:'l4',n:'Ice melt',p:120,a:'#c6f4ff',b:'#2a8de0'},{id:'l5',n:'Gold rush',p:250,a:'#fff3a0',b:'#c98a00'}];
 const CHARS=[{id:'c0',n:'Stickman',p:0},{id:'c1',n:'Cat',p:80},{id:'c2',n:'Robot',p:80},{id:'c3',n:'Ghost',p:150},{id:'c4',n:'Alien',p:150},{id:'c5',n:'Duck',p:250},{id:'c6',n:'Ninja',p:120},{id:'c7',n:'Pirate',p:150},{id:'c8',n:'Wizard',p:200},{id:'c9',n:'Astronaut',p:250},{id:'c10',n:'Devil',p:300},{id:'c11',n:'King',p:500}];
@@ -160,7 +170,7 @@ function join(code,h){if(!sb)return noSb();host=h;S={lava:{},code};
   .on('broadcast',{event:'show'},({payload})=>{if(!S.rv||S.rv.n!==payload.n||payload.at<S.rv.at)S.rv=payload})
   .on('broadcast',{event:'emo'},({payload})=>toast((opp?opp.name:'Rival')+': '+String(payload.e).slice(0,8),2000))
   .on('broadcast',{event:'rm'},()=>{if(host)rematch()})
-  .subscribe(async s=>{if(s!=='SUBSCRIBED')return;const c=ch;try{if(!S.key){const j=await ai('open',{code,pid:me.id,name:me.name,host:h,dur:SAVE.set.dur,speed:SAVE.set.speed});if(j.err)throw new Error(j.err);if(ch!==c)return;S.key=j.key}
+  .subscribe(async s=>{if(s!=='SUBSCRIBED')return;const c=ch;try{if(!S.key){await status();if(active(BAN.playUntil))throw new Error('You are blocked from matches until '+new Date(BAN.playUntil).toLocaleString());const j=await ai('open',{code,pid:me.id,name:me.name,host:h,dur:SAVE.set.dur,speed:SAVE.set.speed});if(j.err)throw new Error(j.err);if(ch!==c)return;S.key=j.key}
    ch.track({n:me.name,l:SAVE.lava,c:SAVE.ch})}catch(e){if(ch===c){leave();show('menu');toast(e.message,6000)}}});
  show('wait');$('#wm').innerHTML=h?'Room code<br><b style="font-size:40px">'+code+'</b><br>Waiting for a rival…':'Joining '+code+'…';
  if(!h)S.jt=setTimeout(()=>{if(!opp){leave();show('menu');toast('Room not found. Check the code and try again.')}},9000)}
@@ -181,7 +191,7 @@ async function nextRound(){const c=ch;try{let seen=[];try{seen=JSON.parse(localS
 const now=()=>Date.now()+(S.off||0),wait=ms=>new Promise(r=>setTimeout(r,Math.max(0,ms)));
 async function later(p){const c=ch;await wait(p.at-now());if(ch===c)startRound(p)}
 async function reveal(n,r){const c=ch;if(!S.rv||S.rv.n!==n){S.rv={n,at:now()+1800};ch.send({type:'broadcast',event:'show',payload:S.rv})}await wait(S.rv.at-now());if(ch===c&&S.n===n)showRes(r)}
-function startRound(p){clearTimeout(S.jt);Object.assign(S,{on:true,over:false,n:p.n,q:p.q,ans:{},sent:false,left:false,lava:p.lava});
+function startRound(p){setTimeout(hud);clearTimeout(S.jt);Object.assign(S,{on:true,over:false,n:p.n,q:p.q,ans:{},sent:false,left:false,lava:p.lava});
  show('game');$('#rn').textContent='Round '+p.n+(p.tw?' · ⚡ '+p.tw:'');if(p.tw)toast('⚡ Twist: '+p.tw,3000);$('#q').textContent=p.q;FX=null;$('#q').classList.remove('pop');void $('#q').offsetWidth;$('#q').classList.add('pop');$('#res').style.display='none';$('#play').style.display='flex';
  const a=$('#an');a.value='';a.disabled=false;$('#go').disabled=false;$('#st').textContent='';a.focus();
  const end=Date.now()+p.dur*1000;clearInterval(S.iv);
@@ -194,15 +204,16 @@ async function submit(){if(S.sent||!ch)return;S.sent=true;const c=ch,n=S.n,answe
    if(j.res)return reveal(n,j.res);if(j.err)throw new Error(j.err);action='poll';bad=0}catch(e){if(++bad>5)return dead(e.message)}
   await wait(700)}}
 let LAST=null;
-function showRes(r){if(!r.void){const i=r.ids.indexOf(me.id);LAST={question:S.q,yours:r.A[i],yoursAccepted:r.v[i],rival:r.A[1-i],rivalAccepted:r.v[1-i]}}clearInterval(S.iv);S.lava=r.L;$('#play').style.display='none';FX={who:r.void?null:r.who,void:r.void,t:T,move:MOVES[S.n%5]};const R=$('#res');R.style.display='flex';R.innerHTML='';
+function showRes(r){if(!r.void){const i=r.ids.indexOf(me.id);LAST={question:S.q,yours:r.A[i],yoursAccepted:r.v[i],rival:r.A[1-i],rivalAccepted:r.v[1-i]}}clearInterval(S.iv);S.lava=r.L;hud();$('#play').style.display='none';FX={who:r.void?null:r.who,void:r.void,t:T,move:MOVES[S.n%5]};const R=$('#res');R.style.display='grid';R.innerHTML='';
  if(r.void){R.innerHTML='<b>Round voided. No lava, no points.</b><small>The referee needs a moment.</small>';
   if(r.n>=3)setTimeout(()=>{S.over=true;ends('NO CONTEST','The referee is down. Try again later.',false)},3500);else if(host)setTimeout(nextRound,6000);return}
- const mi=r.ids.indexOf(me.id),g=(r.who===me.id?10:r.who===null?5:3)+(r.end?(r.win===me.id?30:10):0);SAVE.c+=g;sv();const who=r.who;
+ const mi=r.ids.indexOf(me.id),g=(r.who===me.id?10:r.who===null?5:3)+(r.end?(r.win===me.id?30:10):0);SAVE.c+=g;sv();const who=r.who;if(r.end)store('lwg',JSON.stringify([...JSON.parse(store('lwg')||'[]'),S.code].slice(-60)));
  R.innerHTML=(r.ai===false?'<small>AI check unavailable ('+esc(r.why||'no reply')+'). Basic check only.</small>':'')+(r.streak>1?'<b>🔥 Streak x'+r.streak+'</b>':'')+'<b>'+(who===null?'Tie. Lava rises for both.':who===me.id?'You take the round!':'They take the round!')+'</b><small>+'+g+' coins</small>';
  r.ids.forEach((id,i)=>{const d=document.createElement('div');d.className='row';
   d.innerHTML='<small>'+(id===me.id?'You':esc(opp.name))+'</small>'+(r.v[i]?'<div class="tl">'+[...r.A[i].replace(/[^a-z]/gi,'')].map((c,k)=>`<span style="--i:${k}">${c}</span>`).join('')+'</div>'+r.len[i]+' letters':'<div class="bad">'+esc(r.A[i]||'(nothing)')+'</div>No points');R.append(d)});
+ if(!r.v[mi]){const d=document.createElement('p');d.className='why';d.textContent='Checking why…';R.append(d);desk({action:'why',code:S.code,pid:me.id}).then(j=>d.textContent=j.say?'Why: '+j.say:'Not accepted.').catch(()=>d.textContent='Not accepted.')}
  if(r.end)setTimeout(()=>{S.over=true;ends(r.win===me.id?'YOU WIN':r.win===null?'DRAW':'YOU MELTED',r.win===me.id?'Your rival went swimming in lava.':'Lava wins this one.',true);},3500);
- else if(host)setTimeout(nextRound,4500)}
+ else if(host)setTimeout(nextRound,7000)}
 function ends(t,s,again){FX={end:true,t:T,who:t==='YOU WIN'?me.id:t==='YOU MELTED'?opp&&opp.id:null};clearInterval(S.iv);$('#et').textContent=t;$('#es').textContent=s;$('#rm').style.display=again?'':'none';show('end')}
 async function rematch(){try{const j=await ai('rematch',auth());if(j.err)return toast(j.err)}catch(e){return toast(e.message)}S={...S,voids:0,n:0,ans:{},used:S.used,lava:{[me.id]:0,[opp.id]:0},on:true,over:false};nextRound()}
 
@@ -228,9 +239,9 @@ $('#bk').onclick=()=>show('menu');
 let back='menu',busy=false;const say=(t,mine)=>{const e=document.createElement('p');e.textContent=t;if(mine)e.className='me';$('#log').append(e);$('#log').scrollTop=1e6};
 document.querySelectorAll('.dk').forEach(b=>b.onclick=()=>{back=scr;show('chat')});$('#cb').onclick=()=>show(back);
 $('#send').onclick=async()=>{const t=$('#msg').value.trim();if(!t||busy)return;let until=0;try{until=+localStorage.lwr||0}catch(e){}if(Date.now()<until)return say('Wait '+Math.ceil((until-Date.now())/60000)+' more minutes before your next report.');busy=true;$('#msg').value='';say(t,1);
- try{const r=await fetch(SB+'/functions/v1/referee-desk',{method:'POST',headers:{'Content-Type':'application/json',apikey:KEY,Authorization:'Bearer '+KEY},body:JSON.stringify({msg:t,last:LAST})});const j=await r.json();say(j.say||'The referee cannot answer right now.');if(j.wait)try{localStorage.lwr=Date.now()+j.wait*1000}catch(e){}}catch(e){say('The referee cannot answer right now.')}busy=false};
+ try{const j=await desk({msg:t,last:LAST,got:JSON.parse(store('lwg')||'[]')});say(j.say||'The referee cannot answer right now.');if(j.wait)store('lwr',Date.now()+j.wait*1000);if(j.coins){SAVE.c+=j.coins;sv()}if(j.deskUntil||j.playUntil)status()}catch(e){say('The referee cannot answer right now.')}busy=false};
 $('#msg').onkeydown=e=>{if(e.key==='Enter')$('#send').click()};
-let lastEm=0;$('#em').onclick=e=>{const t=e.target.closest('button');if(t&&ch&&Date.now()-lastEm>2000){lastEm=Date.now();ch.send({type:'broadcast',event:'emo',payload:{e:t.textContent}});toast('You: '+t.textContent,1500)}};
+let lastEm=0;$('#em').onclick=e=>{const t=e.target.closest('button');if(active(BAN.deskUntil))return toast('Emotes are suspended.');if(t&&ch&&Date.now()-lastEm>2000){lastEm=Date.now();ch.send({type:'broadcast',event:'emo',payload:{e:t.textContent}});toast('You: '+t.textContent,1500)}};
 ['paste','drop'].forEach(n=>$('#an').addEventListener(n,e=>{e.preventDefault();toast('No pasting. Type it!')}));
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&scr==='game'&&!S.sent){S.left=true;toast('You left the game, so this answer will not count.',6000)}});
 $('#jc').onkeydown=e=>{if(e.key==='Enter')$('#jn').click()};$('#nm').onkeydown=e=>{if(e.key==='Enter')quick()};
